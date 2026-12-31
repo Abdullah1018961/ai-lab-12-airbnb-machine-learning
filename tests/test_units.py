@@ -23,6 +23,9 @@ def make_listings(rows: int = 60) -> pd.DataFrame:
             "reviews_per_month": rng.rand(rows),
             "calculated_host_listings_count": rng.randint(1, 5, rows),
             "availability_365": rng.randint(0, 365, rows),
+            "latitude": rng.uniform(40.5, 40.9, rows),
+            "longitude": rng.uniform(-74.2, -73.7, rows),
+            "neighbourhood": [f"Area {i % 5}" for i in range(rows)],
             "price": rng.randint(10, 277, rows),
         }
     )

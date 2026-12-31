@@ -113,6 +113,16 @@ def test_quick_cli_run(capsys):
     assert "Random Forest" not in printed
 
 
+def test_lab_only_run_stops_before_the_improved_version(monkeypatch):
+    calls = []
+    monkeypatch.setattr("main.run_lab", lambda df, quick, assets: calls.append("lab") or {})
+    monkeypatch.setattr("main.run_improved", lambda df, assets: calls.append("improved") or {})
+    assert main(["--lab"]) == 0
+    assert calls == ["lab"]
+    assert main([]) == 0
+    assert calls == ["lab", "lab", "improved"]
+
+
 def test_cli_reports_a_missing_file(tmp_path, capsys):
     assert main(["--data", str(tmp_path / "none.csv")]) == 1
     assert "not found" in capsys.readouterr().err
