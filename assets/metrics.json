@@ -1,0 +1,175 @@
+{
+  "rows": 44331,
+  "regression": {
+    "Simple Linear": {
+      "mae": 49.18104074968333,
+      "mse": 3535.7585708213915,
+      "rmse": 59.462244919119826,
+      "r2": 0.00047541402752870887
+    },
+    "Multiple Linear": {
+      "mae": 32.10352969632985,
+      "mse": 1779.151228128232,
+      "rmse": 42.17998610867756,
+      "r2": 0.49705123835302834
+    },
+    "Polynomial (deg 2)": {
+      "mae": 31.936077338718864,
+      "mse": 1766.5753206422642,
+      "rmse": 42.0306473973726,
+      "r2": 0.5006063251813182
+    },
+    "Decision Tree": {
+      "mae": 30.986320031390182,
+      "mse": 1700.5970959780102,
+      "rmse": 41.238296472793465,
+      "r2": 0.5192577280895821
+    },
+    "Random Forest": {
+      "mae": 30.202312541139143,
+      "mse": 1634.4636194989707,
+      "rmse": 40.42850008965174,
+      "r2": 0.537953019177083
+    }
+  },
+  "logistic": {
+    "tn": 3884,
+    "fp": 900,
+    "fn": 770,
+    "tp": 3313,
+    "accuracy": 0.811661215743769,
+    "precision": 0.7863755043911702,
+    "recall": 0.8114131765858438,
+    "f1": 0.798698167791707,
+    "auc": 0.8760382135487956
+  },
+  "threshold": {
+    "value": 0.4099999999999999,
+    "f1": 0.8008067386404082
+  },
+  "knn_accuracy": {
+    "1": 0.7483333333333333,
+    "3": 0.7866666666666666,
+    "5": 0.801,
+    "7": 0.8016666666666666,
+    "9": 0.8076666666666666
+  },
+  "k_scores": [
+    {
+      "k": 2,
+      "inertia": 452623.7371809798,
+      "silhouette": 0.2274814292913981
+    },
+    {
+      "k": 3,
+      "inertia": 395577.8464730659,
+      "silhouette": 0.274007365057547
+    },
+    {
+      "k": 4,
+      "inertia": 350443.22355359985,
+      "silhouette": 0.2925759113554374
+    },
+    {
+      "k": 5,
+      "inertia": 307522.1413420288,
+      "silhouette": 0.3119611138592116
+    },
+    {
+      "k": 6,
+      "inertia": 274370.5616806577,
+      "silhouette": 0.3189415433341415
+    },
+    {
+      "k": 7,
+      "inertia": 245017.9889825881,
+      "silhouette": 0.3085795323039693
+    },
+    {
+      "k": 8,
+      "inertia": 213418.19996073024,
+      "silhouette": 0.3105153499663743
+    }
+  ],
+  "clusters": [
+    {
+      "cluster": 0,
+      "listings": 18483,
+      "price": 136.5,
+      "minimum_nights": 8.6,
+      "number_of_reviews": 22.3,
+      "availability_365": 103.7,
+      "main_borough": "Manhattan",
+      "borough_share": 0.994
+    },
+    {
+      "cluster": 1,
+      "listings": 5503,
+      "price": 86.4,
+      "minimum_nights": 5.1,
+      "number_of_reviews": 28.0,
+      "availability_365": 142.6,
+      "main_borough": "Queens",
+      "borough_share": 1.0
+    },
+    {
+      "cluster": 2,
+      "listings": 19987,
+      "price": 100.3,
+      "minimum_nights": 5.8,
+      "number_of_reviews": 24.7,
+      "availability_365": 100.7,
+      "main_borough": "Brooklyn",
+      "borough_share": 0.953
+    },
+    {
+      "cluster": 3,
+      "listings": 358,
+      "price": 85.2,
+      "minimum_nights": 4.8,
+      "number_of_reviews": 31.9,
+      "availability_365": 200.7,
+      "main_borough": "Staten Island",
+      "borough_share": 1.0
+    }
+  ],
+  "cross_validation": [
+    {
+      "model": "Multiple Linear",
+      "metric": "R2",
+      "mean": 0.4825076311288585,
+      "std": 0.009860359609295198
+    },
+    {
+      "model": "Decision Tree",
+      "metric": "R2",
+      "mean": 0.5027434417817851,
+      "std": 0.010614592821214627
+    },
+    {
+      "model": "Logistic Regression",
+      "metric": "Accuracy",
+      "mean": 0.815997815272036,
+      "std": 0.0029346856823459794
+    },
+    {
+      "model": "Logistic Regression",
+      "metric": "F1",
+      "mean": 0.8026815388697897,
+      "std": 0.0030034689716336056
+    },
+    {
+      "model": "KNN (k=5)",
+      "metric": "Accuracy",
+      "mean": 0.7958000000000001,
+      "std": 0.00864612951299922
+    },
+    {
+      "model": "KNN (k=5)",
+      "metric": "F1",
+      "mean": 0.7784739004912263,
+      "std": 0.010228927268204775
+    }
+  ],
+  "pca_variance_kept": 0.3223522265343652
+}
