@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
-from sklearn.metrics import silhouette_score
+from sklearn.metrics import adjusted_rand_score, silhouette_score
 from sklearn.preprocessing import StandardScaler
 
 SEED = 42
@@ -21,6 +21,7 @@ class KScore:
     k: int
     inertia: float
     silhouette: float
+    smallest: int  # listings in the smallest cluster
 
 
 def scale_table(table: pd.DataFrame) -> np.ndarray:
@@ -37,7 +38,8 @@ def score_k_values(scaled: np.ndarray, k_values: range = range(2, 9)) -> list[KS
         silhouette = silhouette_score(
             scaled, labels, sample_size=min(5000, len(scaled)), random_state=SEED
         )
-        scores.append(KScore(k, float(model.inertia_), float(silhouette)))
+        smallest = int(np.bincount(labels).min())
+        scores.append(KScore(k, float(model.inertia_), float(silhouette), smallest))
     return scores
 
 
@@ -68,3 +70,24 @@ def project_2d(scaled: np.ndarray) -> tuple[np.ndarray, float]:
     pca = PCA(n_components=2, random_state=SEED)
     points = pca.fit_transform(scaled)
     return points, float(pca.explained_variance_ratio_.sum())
+
+
+def drop_borough(table: pd.DataFrame) -> pd.DataFrame:
+    """Improved version: the clustering input without the borough columns. Price stays in."""
+    return table.drop(columns=[c for c in table if c.startswith("neighbourhood_group_")])
+
+
+def choose_k(scores: list[KScore], listings: int, min_share: float = 0.01) -> int:
+    """The k with the highest silhouette, if every cluster holds at least 1% of the listings.
+
+    Without the size rule, K-Means can win by putting a handful of outliers in their own group.
+    """
+    allowed = [score for score in scores if score.smallest >= min_share * listings]
+    if not allowed:
+        raise ValueError("No value of k gives clusters that are large enough")
+    return max(allowed, key=lambda score: score.silhouette).k
+
+
+def agreement(clusters: np.ndarray, groups: pd.Series | np.ndarray) -> float:
+    """Adjusted Rand index: 1 means the clusters copy the groups, about 0 means no relation."""
+    return float(adjusted_rand_score(groups, clusters))

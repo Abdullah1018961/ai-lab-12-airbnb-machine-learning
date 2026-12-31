@@ -23,6 +23,7 @@ plt.rcParams.update(
     {
         "figure.dpi": 150,
         "savefig.dpi": 150,
+        "font.family": "DejaVu Sans",  # ships with matplotlib, so figures match on every machine
         "font.size": 10,
         "text.color": INK,
         "axes.labelcolor": INK,
@@ -37,8 +38,10 @@ plt.rcParams.update(
 )
 
 
-def _save(fig: plt.Figure, path: Path) -> Path:
-    fig.tight_layout()
+def save_figure(fig: plt.Figure, path: Path, tight: bool = True) -> Path:
+    """Write the figure on a white background and close it."""
+    if tight:
+        fig.tight_layout()
     fig.savefig(path, facecolor="white", bbox_inches="tight")
     plt.close(fig)
     return path
@@ -68,7 +71,7 @@ def plot_regression(models: dict[str, FittedModel], actual: pd.Series, path: Pat
     axes[2].set_title(f"{best_name}: predicted vs actual")
     axes[2].set_xlabel("Actual price ($)")
     axes[2].set_ylabel("Predicted price ($)")
-    return _save(fig, path)
+    return save_figure(fig, path)
 
 
 def plot_importance(model, columns: pd.Index, path: Path) -> Path:
@@ -83,7 +86,7 @@ def plot_importance(model, columns: pd.Index, path: Path) -> Path:
     ax.bar_label(bars, labels=[f"{value:.3f}" for value in values], padding=4)
     ax.set_title("Random forest feature importance")
     ax.margins(x=0.1)
-    return _save(fig, path)
+    return save_figure(fig, path)
 
 
 def plot_classification(result: LogisticResult, knn: dict[int, float], path: Path) -> Path:
@@ -136,7 +139,7 @@ def plot_classification(result: LogisticResult, knn: dict[int, float], path: Pat
     ax.set_title("KNN: accuracy by number of neighbours")
     ax.set_xlabel("k (neighbours)")
     ax.set_ylabel("Accuracy")
-    return _save(fig, path)
+    return save_figure(fig, path)
 
 
 def plot_k_choice(scores: list[KScore], path: Path) -> Path:
@@ -150,7 +153,7 @@ def plot_k_choice(scores: list[KScore], path: Path) -> Path:
     axes[1].set_title("Silhouette score")
     for ax in axes:
         ax.set_xlabel("Number of clusters k")
-    return _save(fig, path)
+    return save_figure(fig, path)
 
 
 def plot_clusters(
@@ -174,4 +177,4 @@ def plot_clusters(
     ax.set_title(f"K-Means clusters, PCA view ({size:,} sampled listings, {hidden} off the chart)")
     ax.set_xlabel(f"PC1 (PC1 and PC2 together keep {kept:.0%} of the variance)")
     ax.set_ylabel("PC2")
-    return _save(fig, path)
+    return save_figure(fig, path)

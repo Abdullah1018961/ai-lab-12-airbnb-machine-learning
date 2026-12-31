@@ -1,4 +1,4 @@
-"""Command line entry point: train every model from the lab and print the scores."""
+"""Command line entry point: run the lab, then the improved version, and print the scores."""
 
 from __future__ import annotations
 
@@ -11,8 +11,24 @@ from pathlib import Path
 import pandas as pd
 
 from classification import best_threshold, fit_logistic, knn_accuracy
-from clustering import fit_clusters, project_2d, scale_table, score_k_values, summarise_clusters
+from clustering import (
+    agreement,
+    choose_k,
+    drop_borough,
+    fit_clusters,
+    project_2d,
+    scale_table,
+    score_k_values,
+    summarise_clusters,
+)
 from data import build_model_table, load_listings, split_inputs_target
+from improved import (
+    compare_on_test,
+    cross_validate_new_hosts,
+    cross_validate_prices,
+    tune_classifiers,
+)
+from location import add_location
 from regression import fit_all, split_prices
 from validation import cross_validate_models
 
@@ -26,19 +42,20 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--quick",
         action="store_true",
-        help="skip the random forest, clustering and cross-validation",
+        help="lab models only, without the random forest, clustering and cross-validation",
     )
+    parser.add_argument("--lab", action="store_true", help="run only the lab as submitted")
     parser.add_argument(
         "--save", action="store_true", help="redraw assets/*.png and rewrite assets/metrics.json"
     )
     args = parser.parse_args(argv)
-    if args.quick and args.save:
-        parser.error("--save needs the full run, so it cannot be used with --quick")
+    if args.save and (args.quick or args.lab):
+        parser.error("--save needs the full run, so it cannot be used with --quick or --lab")
     return args
 
 
-def run(df: pd.DataFrame, quick: bool = False, assets: Path | None = None) -> dict[str, object]:
-    """Train the models, print the results and return them as plain numbers."""
+def run_lab(df: pd.DataFrame, quick: bool = False, assets: Path | None = None) -> dict[str, object]:
+    """Train the eight lab models, print the results and return them as plain numbers."""
     table = build_model_table(df)
     X, y = split_inputs_target(table)
     split = split_prices(X, y)
@@ -102,10 +119,90 @@ def run(df: pd.DataFrame, quick: bool = False, assets: Path | None = None) -> di
         plots.plot_classification(logistic, knn, assets / "classification.png")
         plots.plot_k_choice(k_scores, assets / "choosing_k.png")
         plots.plot_clusters(points, clusters, summary, kept, assets / "clusters_pca.png")
-        text = json.dumps(results, indent=2, default=float)
-        (assets / "metrics.json").write_text(text + "\n", encoding="utf-8")
-        print(f"\nSaved figures and metrics.json in {assets}")
     return results
+
+
+def run_improved(df: pd.DataFrame, assets: Path | None = None) -> dict[str, object]:
+    """Location features, gradient boosting, a validated threshold, clusters without borough."""
+    table = build_model_table(df)
+    lab_inputs, y = split_inputs_target(table)
+    columns = list(lab_inputs.columns)
+    X = add_location(lab_inputs, df)
+
+    print("\n=== Improved version ===")
+    print("\nPrice models on the lab's test set")
+    prices = compare_on_test(X, y, columns)
+    for r in prices:
+        print(f"  {r.model:<18} {r.features:<14} MAE={r.score.mae:.2f}  "
+              f"RMSE={r.score.rmse:.2f}  R2={r.score.r2:.4f}")
+
+    print("\n5-fold cross-validation (same folds as the lab)")
+    folds = cross_validate_prices(X, y, columns)
+    print(folds.drop(columns="r2_folds").round(4).to_string(index=False))
+    print("\n5-fold cross-validation with unseen hosts")
+    host_folds = cross_validate_new_hosts(X, y, columns, df.loc[X.index, "host_id"])
+    print(host_folds.drop(columns="r2_folds").round(4).to_string(index=False))
+
+    print("\nThreshold chosen on validation rows, scored on test rows")
+    tuned = tune_classifiers(X, y, columns)
+    for r in tuned:
+        print(f"  {r.name:<24} F1 at 0.50={r.at_default.f1:.4f}  "
+              f"F1 at {r.threshold:.2f}={r.at_tuned.f1:.4f}  accuracy "
+              f"{r.at_default.accuracy:.4f} -> {r.at_tuned.accuracy:.4f}")
+
+    print("\nK-Means without borough")
+    boroughs, rooms = (df.loc[table.index, c] for c in ("neighbourhood_group", "room_type"))
+    small_table = drop_borough(table)
+    scaled = scale_table(small_table)
+    k_scores = score_k_values(scaled, range(2, 11))
+    for score in k_scores:
+        print(f"  k={score.k:<2}  silhouette={score.silhouette:.3f}  smallest={score.smallest}")
+    k = choose_k(k_scores, len(table))
+    before = fit_clusters(scale_table(table))
+    after = fit_clusters(scaled, k)
+    no_price = fit_clusters(scale_table(small_table.drop(columns="price")), k)
+    summary = summarise_clusters(table, after, df["neighbourhood_group"])
+    print(f"  chosen k={k}\n{summary.to_string()}")
+    rand_index = {
+        "borough_before": agreement(before, boroughs),
+        "borough_after": agreement(after, boroughs),
+        "room_type_before": agreement(before, rooms),
+        "room_type_after": agreement(after, rooms),
+        "after_with_and_without_price": agreement(after, no_price),
+    }
+    print("  adjusted Rand index: "
+          + ", ".join(f"{name}={value:.3f}" for name, value in rand_index.items()))
+
+    if assets is not None:
+        import plots_improved
+
+        actual = split_prices(X, y).y_test
+        plots_improved.plot_location(folds, prices, actual, X, assets / "improved_location.png")
+        plots_improved.plot_threshold(tuned, assets / "improved_threshold.png")
+        plots_improved.plot_borough_effect(
+            k_scores, k, before, after, df.loc[table.index], assets / "improved_clusters.png"
+        )
+    return {
+        "test_set": [
+            {"model": r.model, "features": r.features} | asdict(r.score) for r in prices
+        ],
+        "cross_validation": folds.to_dict(orient="records"),
+        "cross_validation_unseen_hosts": host_folds.to_dict(orient="records"),
+        "threshold": [
+            {
+                "name": r.name,
+                "threshold": r.threshold,
+                "validation_f1": r.validation_f1,
+                "test_at_0.50": asdict(r.at_default),
+                "test_at_tuned": asdict(r.at_tuned),
+            }
+            for r in tuned
+        ],
+        "k_scores": [asdict(score) for score in k_scores],
+        "k": k,
+        "clusters": summary.reset_index().to_dict(orient="records"),
+        "adjusted_rand_index": rand_index,
+    }
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -116,7 +213,14 @@ def main(argv: list[str] | None = None) -> int:
     except (FileNotFoundError, ValueError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
-    run(df, quick=args.quick, assets=ROOT / "assets" if args.save else None)
+    assets = ROOT / "assets" if args.save else None
+    results = run_lab(df, quick=args.quick, assets=assets)
+    if not (args.quick or args.lab):
+        results["improved"] = run_improved(df, assets)
+    if assets is not None:
+        text = json.dumps(results, indent=2, default=float)
+        (assets / "metrics.json").write_text(text + "\n", encoding="utf-8")
+        print(f"\nSaved figures and metrics.json in {assets}")
     return 0
 
 

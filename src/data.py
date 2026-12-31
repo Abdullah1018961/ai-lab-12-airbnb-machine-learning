@@ -14,6 +14,8 @@ NUMERIC = [
     "availability_365",
 ]
 CATEGORICAL = ["room_type", "neighbourhood_group"]
+COORDINATES = ["latitude", "longitude"]  # used by the improved version only
+NEIGHBOURHOOD = "neighbourhood"
 TARGET = "price"
 
 
@@ -23,7 +25,8 @@ def load_listings(path: str | Path) -> pd.DataFrame:
     if not path.is_file():
         raise FileNotFoundError(f"Cleaned listings file not found: {path}")
     df = pd.read_csv(path)
-    missing = [c for c in [*CATEGORICAL, *NUMERIC, TARGET] if c not in df.columns]
+    needed = [*CATEGORICAL, *NUMERIC, *COORDINATES, NEIGHBOURHOOD, TARGET]
+    missing = [c for c in needed if c not in df.columns]
     if missing:
         raise ValueError(f"{path.name} is missing required columns: {missing}")
     return df
